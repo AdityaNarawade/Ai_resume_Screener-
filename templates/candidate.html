@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Candidate workspace | TalentRank</title>
+  <link rel="stylesheet" href="{{ url_for('static',filename='portal.css') }}">
+  <style>
+    .candidate-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .candidate-stat {
+      padding: 18px;
+      border: 1px solid var(--line);
+      border-radius: 15px;
+      background: #fff;
+    }
+
+    .candidate-stat strong {
+      display: block;
+      font: 800 28px Manrope, sans-serif;
+      margin-top: 8px;
+    }
+
+    .jobcard {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      padding: 6px 10px;
+      border-radius: 20px;
+      background: #eef0ff;
+      color: #5146e5;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .toolbar {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .toolbar .control {
+      min-width: 220px;
+    }
+
+    .tablewrap {
+      overflow: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    th,
+    td {
+      text-align: left;
+      padding: 13px;
+      border-bottom: 1px solid var(--line);
+      font-size: 13px;
+    }
+
+    th {
+      color: var(--muted);
+    }
+
+    @media (max-width: 720px) {
+      .candidate-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .shell {
+        padding: 14px;
+      }
+
+      .nav {
+        align-items: flex-start;
+      }
+
+      .toolbar .control {
+        min-width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="nav">
+      <a class="brand" href="{{ url_for('candidate_dashboard') }}">
+        <span class="brand-mark">T</span> TalentRank
+      </a>
+      <nav class="navlinks">
+        <a href="#my-applications">My applications</a>
+        <a href="#jobs">Explore jobs</a>
+        <form method="post" action="{{ url_for('logout') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn ghost" type="submit">Logout</button>
+        </form>
+      </nav>
+    </header>
+
+    <section class="hero">
+      <div class="eyebrow" style="color:#c9caff">Candidate workspace</div>
+      <h1>Welcome, {{ session.get('user_name','Candidate') }}.</h1>
+      <p>Track your submitted applications, review their current progress and discover new opportunities.</p>
+    </section>
+
+    <section class="candidate-grid">
+      <article class="candidate-stat">
+        <span class="muted">Applications submitted</span>
+        <strong>{{ applications|length }}</strong>
+      </article>
+      <article class="candidate-stat">
+        <span class="muted">Interview stage</span>
+        <strong>{{ applications|selectattr('status','equalto','Interview')|list|length }}</strong>
+      </article>
+      <article class="candidate-stat">
+        <span class="muted">Open opportunities</span>
+        <strong>{{ jobs|length }}</strong>
+      </article>
+    </section>
+
+    <section class="panel" id="my-applications">
+      <h2>My applications</h2>
+      <p class="muted">Application status is updated by the recruitment team.</p>
+      <div class="toolbar">
+        <input class="control" id="applicationSearch" placeholder="Search by job title...">
+        <select class="control" id="statusFilter">
+          <option value="">All statuses</option>
+          <option>New</option>
+          <option>Reviewed</option>
+          <option>Interview</option>
+          <option>Hired</option>
+          <option>Rejected</option>
+        </select>
+      </div>
+      <div class="tablewrap">
+        <table id="applicationsTable">
+          <thead>
+            <tr>
+              <th>Position</th>
+              <th>Applied</th>
+              <th>AI match score</th>
+              <th>Recommendation</th>
+              <th>Current status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for a in applications %}
+              <tr data-status="{{ a.status }}">
+                <td><b>{{ a.job_title }}</b></td>
+                <td>{{ a.applied_at }}</td>
+                <td>{{ a.final_score }}%</td>
+                <td>{{ a.recommendation }}</td>
+                <td><span class="status-pill">{{ a.status }}</span></td>
+              </tr>
+            {% else %}
+              <tr>
+                <td colspan="5" class="muted">No applications are linked to this account yet. Browse open jobs below to get started.</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p class="muted" id="applicationCount" style="font-size:12px"></p>
+    </section>
+
+    <section class="panel" id="jobs">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+        <div>
+          <h2>Explore opportunities</h2>
+          <p class="muted">Find a role that matches your skills.</p>
+        </div>
+        <a class="btn" href="{{ url_for('careers') }}">View all jobs →</a>
+      </div>
+      <div class="jobgrid">
+        {% for job in jobs[:3] %}
+          <article class="jobcard">
+            <div class="eyebrow">Open position</div>
+            <h2>{{ job.title }}</h2>
+            <p class="muted">{{ job.description[:170] }}{% if job.description|length > 170 %}…{% endif %}</p>
+            <span class="pill">Skills: {{ job.required_skills }}</span>
+            <a class="btn" href="{{ url_for('apply_for_job',job_id=job.job_id) }}">View & apply →</a>
+          </article>
+        {% else %}
+          <p class="muted">No open roles are available at the moment.</p>
+        {% endfor %}
+      </div>
+    </section>
+
+    <footer class="footer">TalentRank · Candidate workspace</footer>
+  </main>
+
+  <script>
+    const q = document.getElementById('applicationSearch');
+    const f = document.getElementById('statusFilter');
+
+    function filterApps() {
+      let n = 0;
+      document.querySelectorAll('#applicationsTable tbody tr[data-status]').forEach(r => {
+        const show =
+          r.innerText.toLowerCase().includes(q.value.toLowerCase()) &&
+          (!f.value || r.dataset.status === f.value);
+        r.hidden = !show;
+        if (show) n++;
+      });
+      document.getElementById('applicationCount').textContent = n + ' application(s) shown';
+    }
+
+    q.addEventListener('input', filterApps);
+    f.addEventListener('change', filterApps);
+    filterApps();
+  </script>
+</body>
+</html>

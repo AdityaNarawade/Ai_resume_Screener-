@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Application received | TalentRank</title>
+  <link rel="stylesheet" href="{{ url_for('static',filename='portal.css') }}">
+</head>
+<body>
+  <main class="shell">
+    <header class="nav">
+      <a class="brand" href="{{ url_for('careers') }}">
+        <span class="brand-mark">T</span> TalentRank
+      </a>
+      <nav class="navlinks">
+        <a href="{{ url_for('careers') }}">Careers</a>
+      </nav>
+    </header>
+
+    <section class="panel" style="max-width:650px;margin:65px auto;text-align:center;padding:38px">
+      <div style="font-size:48px">✓</div>
+      <span class="pill">Application submitted</span>
+      <h1 style="font-family:Manrope,sans-serif">Thank you for applying!</h1>
+      <p class="muted">Your application for <b>{{ job.title }}</b> was screened successfully.</p>
+
+      <div style="font:800 48px Manrope;color:#5146e5;margin:20px 0">{{ result.final_score }}%</div>
+      <p class="muted">AI resume match score</p>
+      <span class="pill">Recommendation: {{ result.recommendation }}</span>
+
+      <p class="muted" style="line-height:1.6">
+        The AI recommendation is an initial aid and does not represent a final hiring decision. The recruitment team is responsible for reviewing applications.
+      </p>
+
+      {% if result.email_sent %}
+        <p class="flash">A screening update has been sent to your email address.</p>
+      {% else %}
+        <p class="muted" style="font-size:12px">Email notification is not configured on this server yet.</p>
+      {% endif %}
+
+      {% if result.recommendation == 'Not Shortlisted' %}
+        <div style="text-align:left;background:#f8f9fd;border:1px solid #e5eaf2;border-radius:13px;padding:16px;margin:20px 0">
+          <h3>What affected the match?</h3>
+          <ul>
+            {% for reason in result.reasons %}
+              <li>{{ reason }}</li>
+            {% endfor %}
+          </ul>
+          <h3>Suggestions</h3>
+          <ul>
+            {% for suggestion in result.suggestions %}
+              <li>{{ suggestion }}</li>
+            {% endfor %}
+          </ul>
+        </div>
+      {% endif %}
+
+      <a class="btn" href="{{ url_for('careers') }}">Explore more openings</a>
+    </section>
+
+    <footer class="footer">TalentRank · Candidate application portal</footer>
+  </main>
+</body>
+</html>

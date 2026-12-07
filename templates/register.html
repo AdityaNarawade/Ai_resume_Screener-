@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1c2d57">
+  <title>Create account | TalentRank</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="{{ url_for('static', filename='auth.css') }}">
+</head>
+<body class="auth-page">
+  <main class="auth-layout">
+    <section class="auth-visual" aria-label="TalentRank introduction">
+      <a class="auth-brand" href="{{ url_for('login') }}"><span class="auth-brand-mark">T</span><span>Talent<span>Rank</span></span></a>
+      <div class="auth-visual-copy">
+        <span class="auth-kicker"><i></i> Your hiring workspace</span>
+        <h2>Build a stronger team with clarity.</h2>
+        <p>Create your recruiter account to organize applications, review AI-assisted matches, and keep your hiring workflow moving.</p>
+        <div class="auth-benefits">
+          <div class="auth-benefit"><span class="auth-check">✓</span> Keep candidate applications organized</div>
+          <div class="auth-benefit"><span class="auth-check">✓</span> Compare skills against job needs</div>
+          <div class="auth-benefit"><span class="auth-check">✓</span> Review recommendations in one place</div>
+        </div>
+      </div>
+      <div class="auth-visual-foot">TalentRank · Recruitment intelligence workspace</div>
+    </section>
+    <section class="auth-panel">
+      <div class="auth-panel-inner">
+        <a class="auth-brand auth-mobile-brand" href="{{ url_for('login') }}"><span class="auth-brand-mark" style="background:#6255df;color:white">T</span><span style="color:#17233d">Talent<span style="color:#6255df">Rank</span></span></a>
+        <div class="auth-eyebrow">Get started</div>
+        <h1>Create your account</h1>
+        <p class="auth-subtitle">Choose how you will use TalentRank. Admin access is assigned separately by the system administrator.</p>
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% for category, message in messages %}<div class="auth-flash {{ category }}" role="alert">{{ message }}</div>{% endfor %}
+        {% endwith %}
+        <form class="auth-form" method="post" autocomplete="on">
+          <input name="csrf_token" type="hidden" value="{{ csrf_token() }}">
+          <label for="account_type">I want to join as</label>
+          <select id="account_type" name="account_type" required>
+            <option value="candidate">Candidate — apply for jobs and track applications</option>
+            <option value="recruiter">Recruiter — screen resumes and manage hiring</option>
+          </select>
+          <label for="full_name">Full name</label>
+          <input id="full_name" name="full_name" type="text" maxlength="120" autocomplete="name" placeholder="Your full name" required>
+          <label for="email">Work email</label>
+          <input id="email" name="email" type="email" autocomplete="email" placeholder="you@company.com" required>
+          <label for="password">Password <span style="font-weight:500;color:#8a96aa">(at least 8 characters)</span></label>
+          <div class="auth-input-wrap"><input class="auth-password" id="password" name="password" type="password" minlength="8" autocomplete="new-password" placeholder="Create a password" required><button class="auth-show-password" type="button" data-toggle-password="password">Show</button></div>
+          <label for="confirm_password">Confirm password</label>
+          <div class="auth-input-wrap"><input class="auth-password" id="confirm_password" name="confirm_password" type="password" minlength="8" autocomplete="new-password" placeholder="Enter password again" required><button class="auth-show-password" type="button" data-toggle-password="confirm_password">Show</button></div>
+          <button class="auth-submit" type="submit">Create account <span aria-hidden="true">→</span></button>
+        </form>
+        <div class="auth-divider">Secure TalentRank access</div>
+        <p class="auth-switch">Already have an account? <a href="{{ url_for('login') }}">Sign in</a></p>
+        <p class="auth-public-link"><a href="{{ url_for('careers') }}">Explore public job openings</a></p>
+      </div>
+    </section>
+  </main>
+  <script>
+    document.querySelectorAll('[data-toggle-password]').forEach(function(button){
+      button.addEventListener('click', function(){
+        const field = document.getElementById(button.getAttribute('data-toggle-password'));
+        const showing = field.type === 'password';
+        field.type = showing ? 'text' : 'password';
+        button.textContent = showing ? 'Hide' : 'Show';
+      });
+    });
+  </script>
+</body>
+</html>

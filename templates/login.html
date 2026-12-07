@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1c2d57">
+  <title>Sign in | TalentRank</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="{{ url_for('static', filename='auth.css') }}">
+</head>
+<body class="auth-page">
+  <main class="auth-layout">
+    <section class="auth-visual" aria-label="TalentRank introduction">
+      <a class="auth-brand" href="{{ url_for('login') }}"><span class="auth-brand-mark">T</span><span>Talent<span>Rank</span></span></a>
+      <div class="auth-visual-copy">
+        <span class="auth-kicker"><i></i> Smarter recruitment starts here</span>
+        <h2>Find the right talent. Faster.</h2>
+        <p>Bring every application into one clear workspace. Screen resumes, discover matching skills, and make confident hiring decisions.</p>
+        <div class="auth-benefits">
+          <div class="auth-benefit"><span class="auth-check">✓</span> AI-assisted resume matching</div>
+          <div class="auth-benefit"><span class="auth-check">✓</span> Candidate ranking and recommendations</div>
+          <div class="auth-benefit"><span class="auth-check">✓</span> One organized recruitment workspace</div>
+        </div>
+      </div>
+      <div class="auth-visual-foot">TalentRank · Recruitment intelligence workspace</div>
+    </section>
+    <section class="auth-panel">
+      <div class="auth-panel-inner">
+        <a class="auth-brand auth-mobile-brand" href="{{ url_for('login') }}"><span class="auth-brand-mark" style="background:#6255df;color:white">T</span><span style="color:#17233d">Talent<span style="color:#6255df">Rank</span></span></a>
+        <div class="auth-eyebrow">Welcome back</div>
+        <h1>Sign in to your account</h1>
+        <p class="auth-subtitle">Enter your details to continue to your TalentRank workspace.</p>
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% for category, message in messages %}<div class="auth-flash {{ category }}" role="alert">{{ message }}</div>{% endfor %}
+        {% endwith %}
+        <form class="auth-form" method="post" autocomplete="on">
+          <input name="csrf_token" type="hidden" value="{{ csrf_token() }}">
+          <label for="email">Work email</label>
+          <input id="email" name="email" type="email" autocomplete="username" placeholder="you@company.com" required autofocus>
+          <label for="password">Password</label>
+          <div class="auth-input-wrap">
+            <input class="auth-password" id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required>
+            <button class="auth-show-password" type="button" data-toggle-password="password" aria-label="Show password">Show</button>
+          </div>
+          <button class="auth-submit" type="submit">Sign in to TalentRank <span aria-hidden="true">→</span></button>
+        </form>
+        <div class="auth-divider">Secure recruiter access</div>
+        <p class="auth-switch">New to TalentRank? <a href="{{ url_for('register') }}">Create an account</a></p>
+        <p class="auth-public-link"><a href="{{ url_for('careers') }}">Explore public job openings</a></p>
+      </div>
+    </section>
+  </main>
+  <script>
+    document.querySelectorAll('[data-toggle-password]').forEach(function(button){
+      button.addEventListener('click', function(){
+        const field = document.getElementById(button.getAttribute('data-toggle-password'));
+        const showing = field.type === 'password';
+        field.type = showing ? 'text' : 'password';
+        button.textContent = showing ? 'Hide' : 'Show';
+        button.setAttribute('aria-label', showing ? 'Hide password' : 'Show password');
+      });
+    });
+  </script>
+</body>
+</html>

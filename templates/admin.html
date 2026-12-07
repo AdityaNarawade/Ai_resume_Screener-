@@ -1,0 +1,517 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>Admin dashboard | TalentRank</title>
+  <link rel="stylesheet" href="{{ url_for('static',filename='portal.css') }}">
+
+  <style>
+    #analytics > .panel { min-width: 0; margin: 0; }
+    #analytics .chartbox { position: relative; width: 100%; height: 285px; min-height: 285px; }
+    #analytics .chartbox canvas { display: block; width: 100% !important; height: 100% !important; }
+    #analytics .chart-empty { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; text-align: center; color: #8a94a8; font-size: 13px; pointer-events: none; }
+    @media (max-width: 900px) { #analytics { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="nav">
+      <a class="brand" href="{{ url_for('admin_dashboard') }}"><span class="brand-mark">T</span> TalentRank</a>
+      <nav class="navlinks">
+        <a href="#overview">Overview</a>
+        <a href="#analytics">Analytics</a>
+        <a href="#jobs">Jobs</a>
+        <a href="#applicants">Applicants</a>
+        <a href="{{ url_for('careers') }}" target="_blank">Candidate portal ↗</a>
+        <form method="post" action="{{ url_for('logout') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn ghost" type="submit">Logout</button>
+        </form>
+      </nav>
+    </header>
+
+    <section class="hero">
+      <div class="eyebrow" style="color:#c9caff">Recruitment workspace</div>
+      <h1>Good to see you, {{ session.get('user_name','Admin') }}.</h1>
+      <p>Manage job openings, review AI-screened applications and follow recruitment performance from one workspace.</p>
+    </section>
+
+    {% with messages=get_flashed_messages(with_categories=true) %}
+      {% for category,message in messages %}
+        <div class="flash {{ category }}">{{ message }}</div>
+      {% endfor %}
+    {% endwith %}
+
+    <section id="overview" class="kpis">
+      <article class="kpi"><span>Total applications</span><strong>{{ stats.total or 0 }}</strong><small>All submitted applications</small></article>
+      <article class="kpi"><span>AI shortlisted</span><strong>{{ stats.shortlisted or 0 }}</strong><small>Recommended for review</small></article>
+      <article class="kpi"><span>Open jobs</span><strong>{{ jobs|selectattr('status','equalto','open')|list|length }}</strong><small>Visible on candidate portal</small></article>
+      <article class="kpi"><span>Average match score</span><strong>{% if applicants %}{{ (applicants|sum(attribute='final_score') / applicants|length)|round(1) }}%{% else %}0%{% endif %}</strong><small>Across loaded applications</small></article>
+    </section>
+
+    <section id="analytics" class="grid2">
+      <article class="panel"><h2>Applications by job</h2><p class="muted">Compare candidate volume for each opening.</p><div class="chartbox"><canvas id="jobChart"></canvas></div></article>
+      <article class="panel"><h2>AI recommendation split</h2><p class="muted">Shortlisted recommendations versus other applications.</p><div class="chartbox"><canvas id="recommendationChart"></canvas></div></article>
+      <article class="panel"><h2>Average match score by job</h2><p class="muted">Average AI match score for applications received.</p><div class="chartbox"><canvas id="scoreChart"></canvas></div></article>
+      <article class="panel"><h2>Candidate pipeline</h2><p class="muted">Current recruitment status of submitted applications.</p><div class="chartbox"><canvas id="statusChart"></canvas></div></article>
+    </section>
+
+    <section class="panel" id="create-job">
+      <h2>Publish a job opening</h2>
+      <p class="muted">New openings appear automatically on the candidate careers page. Charts start at zero until candidates apply.</p>
+      <form method="post" action="{{ url_for('create_job') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="formgrid">
+          <div class="field"><label>Job title</label><input name="title" placeholder="Junior Data Analyst" required maxlength="180"></div>
+          <div class="field"><label>Required skills (comma-separated)</label><input name="required_skills" placeholder="Python, SQL, Excel, Power BI" required></div>
+          <div class="field"><label>Minimum match score (%)</label><input name="min_score" type="number" min="0" max="100" value="60" required></div>
+        </div>
+        <div class="field"><label>Job description</label><textarea name="description" rows="4" placeholder="Describe the role, responsibilities and qualifications..." required></textarea></div>
+        <p><button class="btn" type="submit">＋ Publish job</button></p>
+      </form>
+    </section>
+
+    <section class="panel" id="jobs">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+        <div><h2>Job openings</h2><p class="muted">All published roles and their applicant counts.</p></div>
+        <input class="control" id="jobSearch" placeholder="Search jobs...">
+      </div>
+      <div class="tablewrap">
+        <table id="jobsTable">
+          <thead><tr><th>Job ID</th><th>Title</th><th>Required skills</th><th>Threshold</th><th>Status</th><th>Applicants</th></tr></thead>
+          <tbody>
+            {% for job in jobs %}
+              <tr><td>{{ job.job_id }}</td><td>{{ job.title }}</td><td>{{ job.required_skills }}</td><td>{{ job.min_score }}%</td><td><span class="pill">{{ job.status }}</span></td><td>{{ job.applicant_count }}</td></tr>
+            {% else %}
+              <tr><td colspan="6" class="empty">No jobs created yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel" id="applicants">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+        <div><h2>Candidate applications</h2><p class="muted">Search, filter, download resumes and update candidate status.</p></div>
+        <button class="btn secondary" id="syncEmail" type="button">↻ Sync recruitment inbox</button>
+      </div>
+      <p id="syncMessage" class="muted" style="font-size:13px">Inbox sync is available on demand.</p>
+      <div class="toolbar">
+        <input class="control" id="applicantSearch" placeholder="Search name, email or job...">
+        <select class="control" id="statusFilter"><option value="">All statuses</option><option>New</option><option>Reviewed</option><option>Interview</option><option>Hired</option><option>Rejected</option></select>
+        <select class="control" id="recommendationFilter"><option value="">All AI recommendations</option><option>Shortlisted</option><option>Not Shortlisted</option></select>
+      </div>
+      <div class="tablewrap">
+        <table id="applicantsTable">
+          <thead><tr><th>Candidate</th><th>Email</th><th>Resume</th><th>Job</th><th>Score</th><th>Experience</th><th>Candidate-declared skills</th><th>Screening notes</th><th>AI recommendation</th><th>Source</th><th>Admin decision</th><th>Applied</th></tr></thead>
+          <tbody>
+            {% for a in applicants %}
+              <tr data-status="{{ a.status }}" data-recommendation="{{ a.recommendation }}">
+                <td>{{ a.full_name }}</td>
+                <td>{{ a.email }}</td>
+                <td><a href="{{ url_for('admin_view_resume',application_id=a.application_id) }}">Download PDF ↓</a></td>
+                <td>{{ a.job_title }}</td>
+                <td><b>{{ a.final_score }}%</b></td>
+                <td>{{ a.experience_years or 0 }} yrs</td>
+                <td>{{ (a.self_declared_skills or '—')[:90] }}</td>
+                <td title="{{ a.screening_reasons or '' }}">{{ (a.missing_skills or 'No missing skill flags')[:100] }}</td>
+                <td><span class="pill">{{ a.recommendation }}</span></td>
+                <td>{{ a.source }}</td>
+                <td>
+                  <select class="control app-status" style="min-width:125px;padding:7px" data-id="{{ a.application_id }}">
+                    <option {% if a.status=='New' %}selected{% endif %}>New</option>
+                    <option {% if a.status=='Reviewed' %}selected{% endif %}>Reviewed</option>
+                    <option {% if a.status=='Interview' %}selected{% endif %}>Interview</option>
+                    <option {% if a.status=='Hired' %}selected{% endif %}>Hired</option>
+                    <option {% if a.status=='Rejected' %}selected{% endif %}>Rejected</option>
+                  </select>
+                </td>
+                <td>{{ a.applied_at }}</td>
+              </tr>
+            {% else %}
+              <tr><td colspan="12" class="empty">No applications received yet. Share the candidate portal to start receiving resumes.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p class="muted" id="visibleCount" style="font-size:12px"></p>
+    </section>
+
+    <footer class="footer">TalentRank · AI-assisted recruitment workspace</footer>
+  </main>
+
+  
+<script>
+document.addEventListener("DOMContentLoaded", async function () {
+
+    // DATA FROM FLASK
+    const chartJobs = {{ chart_jobs | tojson }};
+    const recCounts = {{ recommendation_counts | tojson }};
+    const statusCounts = {{ status_counts | tojson }};
+
+    // LOAD CHART.JS WITH FALLBACK CDN
+    async function loadChartLibrary() {
+        if (window.Chart) return true;
+
+        const urls = [
+            "https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js",
+            "https://unpkg.com/chart.js@4.4.1/dist/chart.umd.min.js"
+        ];
+
+        for (const url of urls) {
+            try {
+                await new Promise((resolve, reject) => {
+                    const script = document.createElement("script");
+                    script.src = url;
+                    script.onload = resolve;
+                    script.onerror = reject;
+                    document.head.appendChild(script);
+                });
+
+                if (window.Chart) return true;
+
+            } catch (error) {
+                console.warn("Chart CDN failed:", url);
+            }
+        }
+
+        return false;
+    }
+
+    const loaded = await loadChartLibrary();
+
+    if (!loaded) {
+        document.querySelectorAll(".chartbox").forEach(box => {
+            box.innerHTML =
+                '<div style="padding:30px;text-align:center;color:#dc6262">' +
+                'Chart library unavailable. Check your internet connection.' +
+                '</div>';
+        });
+        return;
+    }
+
+    // CHART DEFAULT SETTINGS
+    Chart.defaults.font.family = "Arial, sans-serif";
+    Chart.defaults.font.size = 12;
+    Chart.defaults.color = "#64748b";
+
+    const palette = [
+        "#5146e5",
+        "#12a594",
+        "#f59e0b",
+        "#e87979",
+        "#8291ad"
+    ];
+
+    const chartInstances = {};
+
+    // COMMON CHART FUNCTION
+    function createChart(id, type, labels, values, label) {
+
+        const canvas = document.getElementById(id);
+
+        if (!canvas) {
+            console.error("Canvas not found:", id);
+            return;
+        }
+
+        // Destroy old chart before creating a new one
+        if (chartInstances[id]) {
+            chartInstances[id].destroy();
+        }
+
+        const box = canvas.parentElement;
+        const cleanLabels = labels.length ? labels : ["No data"];
+        const cleanValues = values.length ? values : [0];
+
+        // Display empty-state message
+        let empty = box.querySelector(".chart-empty");
+
+        if (!empty) {
+            empty = document.createElement("div");
+            empty.className = "chart-empty";
+            box.appendChild(empty);
+        }
+
+        const total = cleanValues.reduce(
+            (sum, value) => sum + Number(value || 0), 0
+        );
+
+        empty.style.display = total === 0 ? "flex" : "none";
+        empty.textContent = "No data available yet. Add jobs or receive applications.";
+
+        canvas.style.opacity = total === 0 ? "0.2" : "1";
+
+        const colors = cleanLabels.map(
+            (_, index) => palette[index % palette.length]
+        );
+
+        chartInstances[id] = new Chart(canvas, {
+
+            type: type,
+
+            data: {
+                labels: cleanLabels,
+
+                datasets: [{
+                    label: label,
+                    data: cleanValues,
+
+                    backgroundColor:
+                        type === "doughnut"
+                            ? colors
+                            : "#5146e5",
+
+                    borderColor: "#ffffff",
+
+                    borderWidth: type === "doughnut" ? 2 : 0,
+
+                    borderRadius: type === "bar" ? 7 : 0,
+
+                    maxBarThickness: 48
+                }]
+            },
+
+            options: {
+
+                responsive: true,
+
+                maintainAspectRatio: false,
+
+                animation: {
+                    duration: 1000
+                },
+
+                plugins: {
+
+                    legend: {
+                        display: type === "doughnut",
+                        position: "bottom"
+                    },
+
+                    tooltip: {
+                        enabled: true
+                    }
+                },
+
+                scales: type === "doughnut" ? {} : {
+
+                    x: {
+                        ticks: {
+                            autoSkip: false,
+                            maxRotation: 35,
+                            minRotation: 0
+                        }
+                    },
+
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            precision: 0
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    // 1. APPLICATIONS BY JOB
+    const jobLabels = chartJobs.map(job => job.title);
+    const jobApplications = chartJobs.map(
+        job => Number(job.applicants || 0)
+    );
+
+    createChart(
+        "jobChart",
+        "bar",
+        jobLabels,
+        jobApplications,
+        "Applications"
+    );
+
+    // 2. AI RECOMMENDATION SPLIT
+    createChart(
+        "recommendationChart",
+        "doughnut",
+        ["Shortlisted", "Not Shortlisted"],
+        [
+            Number(recCounts["Shortlisted"] || 0),
+            Number(recCounts["Not Shortlisted"] || 0)
+        ],
+        "Candidates"
+    );
+
+    // 3. AVERAGE MATCH SCORE BY JOB
+    createChart(
+        "scoreChart",
+        "bar",
+        jobLabels,
+        chartJobs.map(
+            job => Number(job.average_score || 0)
+        ),
+        "Average Match Score (%)"
+    );
+
+    // 4. CANDIDATE PIPELINE
+    const pipelineLabels = [
+        "New",
+        "Reviewed",
+        "Interview",
+        "Hired",
+        "Rejected"
+    ];
+
+    createChart(
+        "statusChart",
+        "doughnut",
+        pipelineLabels,
+        pipelineLabels.map(
+            status => Number(statusCounts[status] || 0)
+        ),
+        "Candidates"
+    );
+
+    console.log("TalentRank analytics initialized successfully.");
+
+    // APPLICANT SEARCH AND FILTER
+    function filterRows() {
+
+        const search = document.getElementById("applicantSearch");
+        const status = document.getElementById("statusFilter");
+        const recommendation = document.getElementById("recommendationFilter");
+
+        const q = search.value.toLowerCase();
+        const st = status.value;
+        const rec = recommendation.value;
+
+        let count = 0;
+
+        document.querySelectorAll(
+            "#applicantsTable tbody tr[data-status]"
+        ).forEach(row => {
+
+            const visible =
+                row.innerText.toLowerCase().includes(q) &&
+                (!st || row.dataset.status === st) &&
+                (!rec || row.dataset.recommendation === rec);
+
+            row.hidden = !visible;
+
+            if (visible) count++;
+        });
+
+        document.getElementById("visibleCount").textContent =
+            count + " candidate(s) shown";
+    }
+
+    document.getElementById("applicantSearch")
+        .addEventListener("input", filterRows);
+
+    document.getElementById("statusFilter")
+        .addEventListener("change", filterRows);
+
+    document.getElementById("recommendationFilter")
+        .addEventListener("change", filterRows);
+
+    filterRows();
+
+    // JOB SEARCH
+    document.getElementById("jobSearch")
+        .addEventListener("input", function (event) {
+
+            const q = event.target.value.toLowerCase();
+
+            document.querySelectorAll(
+                "#jobsTable tbody tr"
+            ).forEach(row => {
+                row.hidden = !row.innerText.toLowerCase().includes(q);
+            });
+        });
+
+    // CSRF TOKEN
+    const csrf = document.querySelector(
+        'meta[name="csrf-token"]'
+    ).content;
+
+    // EMAIL SYNC
+    document.getElementById("syncEmail")
+        .addEventListener("click", async function () {
+
+            const message = document.getElementById("syncMessage");
+
+            message.textContent = "Checking recruitment inbox...";
+
+            try {
+
+                const response = await fetch(
+                    '{{ url_for("admin_email_sync") }}',
+                    {
+                        method: "POST",
+                        headers: {
+                            "X-CSRF-Token": csrf
+                        }
+                    }
+                );
+
+                const result = await response.json();
+
+                message.textContent =
+                    result.message || "Inbox sync complete.";
+
+                if (result.ok && result.imported > 0) {
+                    setTimeout(() => location.reload(), 900);
+                }
+
+            } catch (error) {
+
+                message.textContent =
+                    "Email sync failed. Check server settings.";
+
+            }
+        });
+
+    // UPDATE CANDIDATE STATUS
+    document.querySelectorAll(".app-status")
+        .forEach(element => {
+
+            element.addEventListener("change", async function () {
+
+                const formData = new FormData();
+
+                formData.append("csrf_token", csrf);
+                formData.append("status", element.value);
+
+                try {
+
+                    const response = await fetch(
+                        "/admin/applications/" + element.dataset.id + "/status",
+                        {
+                            method: "POST",
+                            headers: {
+                                "X-CSRF-Token": csrf
+                            },
+                            body: formData
+                        }
+                    );
+
+                    if (!response.ok) {
+                        throw new Error("Status update failed");
+                    }
+
+                    element.closest("tr").dataset.status =
+                        element.value;
+
+                    filterRows();
+
+                } catch (error) {
+
+                    alert("Could not update candidate status.");
+
+                }
+            });
+        });
+
+});
+</script>

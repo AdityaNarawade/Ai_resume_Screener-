@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Careers | TalentRank</title>
+  <link rel="stylesheet" href="{{ url_for('static',filename='portal.css') }}">
+</head>
+<body>
+  <main class="shell">
+    <header class="nav">
+      <a class="brand" href="{{ url_for('careers') }}">
+        <span class="brand-mark">T</span> TalentRank
+      </a>
+      <nav class="navlinks">
+        <a href="#openings">Open positions</a>
+        <a href="#how">How it works</a>
+        {% if session.get('user_role') == 'candidate' %}
+          <a href="{{ url_for('candidate_dashboard') }}">My workspace</a>
+        {% elif session.get('user_id') %}
+          <a href="{{ url_for('home') }}">My workspace</a>
+        {% else %}
+          <a href="{{ url_for('login') }}">Sign in</a>
+        {% endif %}
+      </nav>
+    </header>
+
+    <section class="hero">
+      <div class="eyebrow" style="color:#c9caff">Your next opportunity starts here</div>
+      <h1>Find a role where you can grow.</h1>
+      <p>Explore current openings and apply with your resume. TalentRank compares your experience with each role's requirements to help the recruitment team review applications.</p>
+    </section>
+
+    <section id="openings" class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+        <div>
+          <h2>Explore open positions</h2>
+          <p class="muted">Browse roles and find the right match.</p>
+        </div>
+        <span class="pill">{{ jobs|length }} open role(s)</span>
+      </div>
+
+      <div class="toolbar">
+        <input class="control" id="jobSearch" placeholder="Search job title or skills...">
+        <select class="control" id="sortJobs">
+          <option value="new">Newest first</option>
+          <option value="az">Title A–Z</option>
+        </select>
+      </div>
+
+      <div class="jobgrid" id="jobGrid">
+        {% for job in jobs %}
+          <article class="jobcard" data-search="{{ (job.title ~ ' ' ~ job.description ~ ' ' ~ job.required_skills)|lower }}" data-title="{{ job.title|lower }}">
+            <div class="eyebrow">Career opportunity</div>
+            <h2>{{ job.title }}</h2>
+            <p>{{ job.description }}</p>
+            <div class="jobmeta">
+              <span class="pill">{{ job.required_skills }}</span>
+              <span class="pill">Match threshold {{ job.min_score }}%</span>
+            </div>
+            <div style="margin-top:auto;padding-top:10px">
+              <a class="btn" href="{{ url_for('apply_for_job',job_id=job.job_id) }}">View role & apply →</a>
+            </div>
+          </article>
+        {% else %}
+          <div class="empty" style="grid-column:1/-1">
+            <h2>No open positions right now</h2>
+            <p>Please check again later for new opportunities.</p>
+          </div>
+        {% endfor %}
+      </div>
+
+      <p class="muted" id="jobCount" style="font-size:12px"></p>
+    </section>
+
+    <section class="panel" id="how">
+      <h2>How applying works</h2>
+      <div class="kpis">
+        <div>
+          <span class="pill">01</span>
+          <h3>Choose a role</h3>
+          <p class="muted">Read the job details and required skills.</p>
+        </div>
+        <div>
+          <span class="pill">02</span>
+          <h3>Upload your resume</h3>
+          <p class="muted">Submit your details and a readable PDF.</p>
+        </div>
+        <div>
+          <span class="pill">03</span>
+          <h3>AI-assisted review</h3>
+          <p class="muted">Your resume is scored against the role and reviewed by the hiring team.</p>
+        </div>
+        <div>
+          <span class="pill">04</span>
+          <h3>Recruiter follow-up</h3>
+          <p class="muted">The recruitment team makes the final decision.</p>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer">TalentRank · Candidate careers portal</footer>
+  </main>
+
+  <script>
+    const search = document.getElementById('jobSearch');
+    const sort = document.getElementById('sortJobs');
+    const grid = document.getElementById('jobGrid');
+
+    function updateJobs() {
+      const q = search.value.toLowerCase();
+      const cards = [...grid.querySelectorAll('.jobcard')];
+
+      cards.forEach(c => {
+        c.hidden = !c.dataset.search.includes(q);
+      });
+
+      if (sort.value === 'az') {
+        cards.sort((a, b) => a.dataset.title.localeCompare(b.dataset.title));
+      } else {
+        cards.sort((a, b) => 0);
+      }
+
+      cards.forEach(c => grid.appendChild(c));
+      document.getElementById('jobCount').textContent = cards.filter(c => !c.hidden).length + ' matching role(s)';
+    }
+
+    search.addEventListener('input', updateJobs);
+    sort.addEventListener('change', updateJobs);
+    updateJobs();
+  </script>
+</body>
+</html>

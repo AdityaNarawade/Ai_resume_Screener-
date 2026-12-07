@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>Apply for {{ job.title }} | TalentRank</title>
+  <link rel="stylesheet" href="{{ url_for('static',filename='portal.css') }}">
+  <style>
+    .apply-layout {
+      max-width: 900px;
+      margin: 34px auto;
+      padding: 30px;
+      box-shadow: 0 22px 65px rgba(28, 43, 78, .10);
+    }
+
+    .apply-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      align-items: flex-start;
+      flex-wrap: wrap;
+    }
+
+    .apply-step {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin: 22px 0;
+    }
+
+    .apply-step span {
+      background: #eef0ff;
+      color: #5146e5;
+      border-radius: 30px;
+      padding: 8px 12px;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .field label {
+      display: block;
+      font-weight: 700;
+      margin-bottom: 7px;
+    }
+
+    .field input {
+      width: 100%;
+      padding: 13px 14px;
+      border: 1px solid #dce3ef;
+      border-radius: 10px;
+      background: #fff;
+      transition: border-color .18s, box-shadow .18s;
+    }
+
+    .field input:focus {
+      outline: 3px solid rgba(81, 70, 229, .12);
+      border-color: #5146e5;
+    }
+
+    .field input[aria-invalid="true"] {
+      border-color: #dc5454;
+    }
+
+    .field-error {
+      min-height: 18px;
+      color: #c33;
+      font-size: 12px;
+      margin: 5px 0 0;
+    }
+
+    .upload-zone {
+      border: 2px dashed #cbd4e5;
+      border-radius: 14px;
+      padding: 22px;
+      text-align: center;
+      background: #fafbff;
+      transition: .2s;
+    }
+
+    .upload-zone.dragover {
+      border-color: #5146e5;
+      background: #f0efff;
+    }
+
+    .upload-zone input {
+      max-width: 100%;
+      margin-top: 12px;
+    }
+
+    .file-preview {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+      padding: 12px;
+      background: #f5f7fc;
+      border-radius: 10px;
+    }
+
+    .progress-track {
+      height: 8px;
+      background: #edf0f6;
+      border-radius: 20px;
+      overflow: hidden;
+      margin: 8px 0;
+    }
+
+    .progress-track span {
+      display: block;
+      height: 100%;
+      width: 0;
+      background: linear-gradient(90deg, #5146e5, #12a594);
+      transition: width .2s;
+    }
+
+    .form-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: 20px;
+    }
+
+    .btn[disabled] {
+      opacity: .65;
+      cursor: wait;
+    }
+
+    .notice {
+      padding: 12px 14px;
+      background: #f4f6ff;
+      border-radius: 10px;
+      color: #536079;
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    @media (max-width: 640px) {
+      .shell {
+        padding: 14px;
+      }
+
+      .panel {
+        padding: 18px !important;
+      }
+
+      .apply-layout {
+        margin: 18px auto;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="nav">
+      <a class="brand" href="{{ url_for('careers') }}">
+        <span class="brand-mark">T</span> TalentRank
+      </a>
+      <nav class="navlinks">
+        <a href="{{ url_for('careers') }}">← All openings</a>
+        {% if session.get('user_role') == 'candidate' %}
+          <a href="{{ url_for('candidate_dashboard') }}">My applications</a>
+        {% else %}
+          <a href="{{ url_for('login') }}">Sign in</a>
+        {% endif %}
+      </nav>
+    </header>
+
+    <section class="panel apply-layout">
+      <div class="apply-head">
+        <div>
+          <div class="eyebrow">Candidate application</div>
+          <h1 style="font-family:Manrope,sans-serif;margin:8px 0">Apply for {{ job.title }}</h1>
+          <p class="muted">{{ job.description }}</p>
+        </div>
+        <span class="pill">AI-assisted screening</span>
+      </div>
+
+      <div class="jobmeta">
+        <span class="pill">Skills: {{ job.required_skills }}</span>
+        <span class="pill">Match threshold: {{ job.min_score }}%</span>
+      </div>
+
+      <div class="apply-step">
+        <span>01 · Your details</span>
+        <span>02 · Resume</span>
+        <span>03 · Submit</span>
+      </div>
+
+      {% with messages=get_flashed_messages(with_categories=true) %}
+        {% for category,message in messages %}
+          <div class="flash {{ category }}" role="alert">{{ message }}</div>
+        {% endfor %}
+      {% endwith %}
+
+      <form method="post" enctype="multipart/form-data" id="applicationForm" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <div class="field">
+          <label for="full_name">Full name <span aria-hidden="true">*</span></label>
+          <input id="full_name" name="full_name" maxlength="160" autocomplete="name" placeholder="Enter your full name" required>
+          <p class="field-error" id="nameError"></p>
+        </div>
+
+        <div class="field">
+          <label for="email">Email address <span aria-hidden="true">*</span></label>
+          <input id="email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required>
+          <p class="field-error" id="emailError"></p>
+        </div>
+
+        <div class="field">
+          <label for="phone">Phone number</label>
+          <input id="phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" maxlength="20" placeholder="Optional contact number">
+          <p class="field-error" id="phoneError"></p>
+        </div>
+
+        <div class="formgrid" style="grid-template-columns:1.5fr 1fr;gap:14px;margin:14px 0">
+          <div class="field">
+            <label for="additionalSkills">Other skills you have (optional)</label>
+            <input id="additionalSkills" name="additional_skills" maxlength="2000" placeholder="e.g. Python, SQL, Power BI">
+            <small class="muted">Include skills you can demonstrate even if they are not clearly listed in your resume.</small>
+          </div>
+          <div class="field">
+            <label for="experienceYears">Relevant experience (years)</label>
+            <input id="experienceYears" name="experience_years" type="number" min="0" max="60" step="0.5" value="0">
+            <small class="muted">Include internships, projects or professional experience as applicable.</small>
+          </div>
+        </div>
+
+        <div class="notice" style="margin:12px 0">
+          Your additional skills are treated as candidate-declared information and may be verified by the recruiter. The AI will not assume a skill merely because of a job title or years of experience.
+        </div>
+
+        <div class="field">
+          <label for="resumeFile">Resume (PDF only, maximum 10 MB) <span aria-hidden="true">*</span></label>
+          <div class="upload-zone" id="uploadZone">
+            <strong>Drop your resume here</strong>
+            <p class="muted">or choose a PDF file from your device</p>
+            <input id="resumeFile" name="resume" type="file" accept=".pdf,application/pdf" required>
+          </div>
+          <div class="file-preview" id="filePreview" hidden>
+            <span id="fileName"></span>
+            <button class="btn secondary" id="removeFile" type="button">Remove file</button>
+          </div>
+          <p class="field-error" id="fileError"></p>
+        </div>
+
+        <div style="margin-top:20px">
+          <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700">
+            <span>Application completion</span>
+            <span id="progressLabel">0%</span>
+          </div>
+          <div class="progress-track" role="progressbar" aria-label="Application completion" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <span id="formProgress"></span>
+          </div>
+        </div>
+
+        <p class="notice">
+          Your resume is checked against the role requirements to provide an AI-assisted match score. The recruitment team makes the final hiring decision. Please upload a readable, text-based PDF.
+        </p>
+
+        <div class="form-footer">
+          <span class="muted" style="font-size:12px">Fields marked * are required.</span>
+          <button class="btn" id="submitBtn" type="submit">Submit application →</button>
+        </div>
+        <p id="submitMessage" class="muted" aria-live="polite" style="font-size:13px"></p>
+      </form>
+    </section>
+
+    <footer class="footer">TalentRank · Secure candidate application</footer>
+  </main>
+  <!-- Paste the rest of your <script> block to finish formatting -->
+</body>
+</html>
